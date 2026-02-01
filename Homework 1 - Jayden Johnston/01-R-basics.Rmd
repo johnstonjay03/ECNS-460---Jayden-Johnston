@@ -1,0 +1,156 @@
+---
+title: 'Assignment 1: R Basics'
+subtitle: ECNS 460/560
+output:
+  html_document: default
+  word_document: default
+---
+
+### Instructions
+
+1. Complete your assignment using an **R script.** For questions that ask for a response in English rather than code, answer using comments in your code.
+
+2. When you're done, run the whole script at once. Then, copy and paste the output shown in the console into a **plain text file.** (Try Notepad on Windows, TextEdit on Mac, or just open a new R script but save it with a .txt extension. Don't worry about showing the output of the graphs.)
+
+3. Submit **both** the script and the text file to D2L.
+
+Note: Next week we'll start using a much less kludgy process for submitting assignments. (If you do already know how to use R Markdown, you can use it now; submit both the .Rmd script and a knitted .html document -- along with any associated files -- in a single zip file.)
+
+***
+
+### Part I: Basics practice
+
+1. **Vector indexing.** Define a vector of the following temperature measurements: 35, 88, 42, 84, 81, 50.
+
+   a. Calculate a vector that gives the difference between each of these values and the lowest value in the set.
+```{r}
+temps <- c(35, 88, 42, 84, 81, 50)
+diffs <- temps - min(temps)
+diffs
+```
+
+   b. What is the mean of the last 3 entries in this new vector? Do it at least 2 ways: with `c()`, and with `:`.
+```{r}
+mean_last3_c <- mean(c(diffs[4], diffs[5], diffs[6]))
+mean_last3_c
+mean_last3_colon <- mean(diffs[4:6])
+mean_last3_colon
+```
+
+
+2. **Matrices.** We haven't specifically covered matrices in class, but they are another important type of object. Teach yourself the basics of matrices in R, for example by reading [section 2.4.7](https://rafalab.github.io/dsbook/r-basics.html#matrices) of the Irizarry textbook. Then try the following exercises:
+
+   a. Define the following matrix. See if you can do it with sequences rather than having to type in each number.
+```{r, eval=F}
+     [,1] [,2] [,3] [,4]
+[1,]    0    1    2   3
+[2,]    0    2    4   6
+[3,]    0    3    6   9
+[4,]    0    4    8  12
+[5,]    0    5   10  15
+```
+
+```{r}
+m <- outer(1:5, 0:3, `*`)
+m
+```
+
+   b. Take the third and fourth columns of this matrix and transpose them to get a 2-by-5 matrix. (What is the function to transpose a matrix in R? Google it!)
+```{r}
+sub_mat <- m[, 3:4]
+t_mat <- t(sub_mat)
+t_mat
+```
+
+   c. Write a line or two of code that counts the number of elements of this new matrix that are equal to 6.
+```{r}
+count_six <- sum(t_mat == 6)
+count_six
+```
+
+
+### Part II: OLS simulation
+
+We're going to manually estimate this very simple OLS regression model on simulated data:
+
+$$ y_i = \alpha + \beta z_i + \varepsilon_i $$
+
+1. First, generate 100 observations of simulated data.
+
+   a. Set the random number seed using `set.seed(12345)`, where `12345` is any integer you like. Random number generators are never truly random, but this is actually a good thing from the standpoint of reproducibility. Setting a seed makes sure that every time you run the same code, you get the same result.
+```{r}
+set.seed(12345)
+n <- 100
+alpha <- 2
+beta <- 3
+z <- rnorm(n, mean = 0, sd = 1)
+epsilon <- rnorm(n, mean = 0, sd = 1)
+y <- alpha + beta * z + epsilon
+```
+
+   a. For $z_i$, define a vector consisting of the uniform sequence $\{0.1, 0.2, 0.3, ..., 10\}$.
+```{r}
+z <- seq(from = 0.1, to = 10, by = 0.1)
+length(z)
+```
+
+   a. For $\varepsilon_i$, define a vector consisting of 100 random draws from the normal distribution, with mean 0 and standard deviation 3. (You'll have to look up what function generates a random draw from a normal distribution.)
+```{r}
+set.seed(12345)
+epsilon <- rnorm(100, mean = 0, sd = 3)
+```
+
+   a. Assume that the model above is the true data generating process. Set $\alpha = 2$ and $\beta = 0.5$. Calculate the vector of values for $y_i$.
+```{r}
+alpha <- 2
+beta <- 0.5
+y <- alpha + beta * z + epsilon
+y
+```
+
+   a. Make a simple scatterplot of $y_i$ versus $z_i$.
+```{r}
+plot(z, y,
+     xlab = "z",
+     ylab = "y",
+     main = "Scatterplot of y versus z",
+     pch = 19)
+```
+
+
+2. The OLS estimates of $\alpha$ and $\beta$, in matrix algebra, are given by $(X'X)^{-1}X'Y$, where $Y$ is the vector of $y_i$ values and $X$ is a matrix of right-hand-side variables (with each variable in its own column).
+
+   a. The matrix $X$ needs to include both the intercept and the variable $z_i$. (If $X$ were just the vector $z$, you would estimate a regression without an intercept, meaning that the line of best fit would be forced to go through the origin.) Define a matrix for $X$ with two columns. The first column should contain the value of $1$ in all rows. The second column should contain the values of $z_i$. (Hint: You might want to use the `rep()` function.)
+```{r}
+X <- cbind(
+  intercept = rep(1, length(z)),
+  z = z
+)
+
+dim(X)
+```
+   
+   a. Evaluate (calculate) the expression above. (You will need to look up the R operation for matrix multiplication. Make sure you perform matrix algebra, not element-size operations. For matrix inversion I recommend using `MASS::ginv()`. This means that you have to install the package `MASS` and load it, and then you can use the function `ginv()`. An alternative is `solve()` in base R -- this function is designed to solve systems of linear equations more generally, but if you only specify one argument it will invert a matrix.)
+```{r}
+beta_hat <- solve(t(X) %*% X) %*% t(X) %*% y
+beta_hat
+```
+   
+   a. Your result should be a 2 by 1 matrix, containing both estimates $\hat{\alpha}$ and $\hat{\beta}$. Use matrix indexing to access $\hat{\beta}$ and assign it to a new object called `beta_hat`. What value do you get?
+```{r}
+beta_hat <- beta_hat[2, 1]
+beta_hat
+
+```
+   
+   a. Consider the difference between your estimate and the true value (which you know because you designed the data generating process). Is your model estimate biased? What do you think would happen if you ran the same model on new simulated data many more times?
+
+My estimate of beta is 0.5778, while the true value is 0.5. The difference comes from random 
+variation in the error term and does not mean the estimator is biased.
+the OLS estimator is unbiased because the error term has mean zero
+and is independent of z. If I repeated the 
+simulation many times the beta estimates would vary across samples but 
+would be centered around 0.5.
+
+3. *(Required for 560 students; optional for 460 students)* If $z$ is measured imprecisely -- specifically, with normally-distributed random noise -- the estimate $\hat{\beta}$ will be biased toward zero. This is called attenuation bias. Demonstrate this phenomenon through simulation. (Optional, if you want to go even further: Do you also get attenuation bias if $y$ is measured imprecisely?) (Note for those who were at Arthur Wardle's job talk: this is the type of measurement error he started his presentation with! He said this is the type of measurement error that many economists are most familiar with, but it's completely irrelevant for the problem his paper deals with, which is error in classification, when a variable falls into discrete categories.)
+
